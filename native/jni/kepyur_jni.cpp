@@ -216,9 +216,10 @@ JNIEXPORT void JNICALL Java_com_kepyur_app_Native_init(JNIEnv *env, jclass, jstr
   KP_LOGI("kepyur native ready, %s", day);
 }
 
-JNIEXPORT jstring JNICALL Java_com_kepyur_app_Native_usb3Switch(JNIEnv *env, jclass, jint fd) {
+// force: switch even when the chip reads as tried already (the USB 2 card's "Switch to USB 3 again"; usbmode.h)
+JNIEXPORT jstring JNICALL Java_com_kepyur_app_Native_usb3Switch(JNIEnv *env, jclass, jint fd, jboolean force) {
   std::string detail;
-  const auto r = wsdr::request_usb3_fd(fd, &detail);
+  const auto r = wsdr::request_usb3_fd(fd, &detail, force == JNI_TRUE);
   std::string out = wsdr::usb3_switch_name(r);
   if (!detail.empty()) out += ": " + detail;
   KP_LOGI("usb3 switch: %s", out.c_str());

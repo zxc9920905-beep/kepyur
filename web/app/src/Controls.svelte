@@ -1,4 +1,5 @@
 <script>
+  import { t } from './lib/i18n.js';
   // Controls.kt: Tune / Stats / Settings over the video, shown by a click or a mouse move on the picture: fade in,
   // stay 4 s (restarted by each reveal), fade out; a second click hides them at once. Opposite the readout.
   import Icon from './widgets/Icon.svelte';
@@ -28,14 +29,14 @@
 
 <div class="controls" class:up style:left={side === Side.LEFT ? `${margin}px` : null} style:right={side === Side.RIGHT ? `${margin}px` : null}
   inert={!up} aria-hidden={!up}>
-  <button class="item tall" aria-label="Tune" onclick={act(ontune)}>
-    <Icon name="grid" size={20} /><span class="col"><span class="small">Tune</span><span class="ch">{channel}</span></span>
+  <button class="item tall" aria-label={t('Tune')} onclick={act(ontune)}>
+    <Icon name="grid" size={20} /><span class="col"><span class="small">{t('Tune')}</span><span class="ch">{channel}</span></span>
   </button>
-  <button class="item" aria-label="Stats, {app.statsOn ? 'on' : 'off'}" onclick={act(() => (app.statsOn = !app.statsOn))}>
-    <Icon name={app.statsOn ? 'eye' : 'eye_off'} size={20} /><span class="word">Stats</span>
+  <button class="item" aria-label="{t('Stats')}, {app.statsOn ? 'on' : 'off'}" onclick={act(() => (app.statsOn = !app.statsOn))}>
+    <Icon name={app.statsOn ? 'eye' : 'eye_off'} size={20} /><span class="word">{t('Stats')}</span>
   </button>
-  <button class="item" aria-label="Settings" onclick={act(onsettings)}>
-    <Icon name="gear" size={20} /><span class="word">Settings</span>
+  <button class="item" aria-label={t('Settings')} onclick={act(onsettings)}>
+    <Icon name="gear" size={20} /><span class="word">{t('Settings')}</span>
   </button>
 </div>
 

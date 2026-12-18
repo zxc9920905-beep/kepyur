@@ -21,10 +21,10 @@ class SettingsScreen(ctx: Context, private val prefs: Prefs, version: String, pr
     private val ready = LinearLayout(ctx).apply {
         gravity = Gravity.CENTER_VERTICAL; visibility = View.GONE
         addView(ImageView(ctx).apply { setImageDrawable(ctx.getDrawable(R.drawable.ic_check)!!.mutate().apply { setTint(K.ACCENT) }) }, LayoutParams(d(18f), d(18f)))
-        addView(label(ctx, "Ready", 14f, 600, K.ACCENT), LayoutParams(-2, -2).apply { marginStart = d(6f) })
+        addView(label(ctx, tx("Ready"), 14f, 600, K.ACCENT), LayoutParams(-2, -2).apply { marginStart = d(6f) })
     }
     private val testText = label(ctx, "", 12f, 400, K.TEXT2, mono = true).apply { visibility = View.GONE; maxLines = 3 }
-    private val runTest = secondaryButton(ctx, "Run test") { onUsbTest() }
+    private val runTest = secondaryButton(ctx, tx("Run test")) { onUsbTest() }
     private val scroll = ScrollView(ctx)
     private val nav = ArrayList<LinearLayout>()
     private val sections = ArrayList<View>()
@@ -35,19 +35,19 @@ class SettingsScreen(ctx: Context, private val prefs: Prefs, version: String, pr
         isClickable = true   // taps must not reach the video underneath
         val bar = LinearLayout(ctx).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(d(8f), 0, d(16f), 0) }
         bar.addView(TextView(ctx).apply {
-            text = "Back"; typeface = Fonts.sans(ctx, 500); textSize = 14f; setTextColor(K.TEXT2)
+            text = tx("Back"); typeface = Fonts.sans(ctx, 500); textSize = 14f; setTextColor(K.TEXT2)
             gravity = Gravity.CENTER_VERTICAL; isClickable = true; isFocusable = true
             setCompoundDrawablesWithIntrinsicBounds(ctx.getDrawable(R.drawable.ic_back)!!.mutate().apply { setTint(K.TEXT2) }, null, null, null)
             setPadding(d(6f), 0, d(12f), 0)
             setOnClickListener { onBack() }
         }, LayoutParams(-2, d(48f)))
-        bar.addView(label(ctx, "Settings", 18f, 600, K.TEXT), LayoutParams(-2, -2).apply { marginStart = d(12f) })
+        bar.addView(label(ctx, tx("Settings"), 18f, 600, K.TEXT), LayoutParams(-2, -2).apply { marginStart = d(12f) })
         addView(bar, LayoutParams(-1, d(60f)))
         addView(View(ctx).apply { setBackgroundColor(K.LINE) }, LayoutParams(-1, 1))
 
         val body = LinearLayout(ctx)
         val navCol = LinearLayout(ctx).apply { orientation = VERTICAL; setPadding(0, d(8f), 0, 0) }
-        listOfNotNull("Video", "Link status", quest?.let { "Quest view" }, "About").forEachIndexed { i, t -> navCol.addView(navItem(i, t), LayoutParams(-1, d(48f))) }
+        listOfNotNull(tx("Video"), tx("Link status"), quest?.let { tx("Quest view") }, tx("About")).forEachIndexed { i, t -> navCol.addView(navItem(i, t), LayoutParams(-1, d(48f))) }
         body.addView(navCol, LayoutParams(d(188f), -1))
         body.addView(View(ctx).apply { setBackgroundColor(K.LINE) }, LayoutParams(1, -1))
         body.addView(scroll, LayoutParams(0, -1, 1f))
@@ -130,51 +130,51 @@ class SettingsScreen(ctx: Context, private val prefs: Prefs, version: String, pr
     private fun toggle(label: String, on: Boolean, key: String, set: (Boolean) -> Unit) =
         Toggle(context, label) { set(it); onChanged(key) }.also { it.checked = on }
 
-    private fun video(quest: Boolean) = page("Video", "Settings that cost CPU or add latency say so.").apply {
-        val cpu = { tag("More CPU", R.drawable.ic_chip) }
+    private fun video(quest: Boolean) = page(tx("Video"), tx("Settings that cost CPU or add latency say so.")).apply {
+        val cpu = { tag(tx("More CPU"), R.drawable.ic_chip) }
         // (the Quest: what it gains through the headset's compositor is not measured)
-        rowLine(row("Low latency", cpu(), "Each part of the picture goes to the screen as soon as it is received, without waiting for the rest of the frame: " +
-            (if (quest) "less delay." else "about 9 ms less delay.") + " A seam can show across fast motion. Uses more CPU.",
-            toggle("Low latency", prefs.strips, "strips") { prefs.strips = it }))
-        rowLine(row("Colour filter", cpu(), "Fewer rainbow fringes on fine detail and OSD text. Uses more CPU.",
-            toggle("Colour filter", prefs.comb, "comb") { prefs.comb = it }))
+        rowLine(row(tx("Low latency"), cpu(), tx("Each part of the picture goes to the screen as soon as it is received, without waiting for the rest of the frame: ") +
+            (if (quest) tx("less delay.") else tx("about 9 ms less delay.")) + tx(" A seam can show across fast motion. Uses more CPU."),
+            toggle(tx("Low latency"), prefs.strips, "strips") { prefs.strips = it }))
+        rowLine(row(tx("Colour filter"), cpu(), tx("Fewer rainbow fringes on fine detail and OSD text. Uses more CPU."),
+            toggle(tx("Colour filter"), prefs.comb, "comb") { prefs.comb = it }))
         val modes = listOf("combine", "best")
-        val seg = Segmented(context, listOf("Combine", "Best"), modes.indexOf(prefs.diversity).coerceAtLeast(0), 42f) {
+        val seg = Segmented(context, listOf(tx("Combine"), tx("Best")), modes.indexOf(prefs.diversity).coerceAtLeast(0), 42f) {
             prefs.diversity = modes[it]; onChanged("diversity")
         }
-        rowLine(row("Diversity", cpu(), "Combine adds both antennas (A and B) together: the steadiest picture through fades, more CPU. Best receives on the better one alone: less CPU.", null)
+        rowLine(row(tx("Diversity"), cpu(), tx("Combine adds both antennas (A and B) together: the steadiest picture through fades, more CPU. Best receives on the better one alone: less CPU."), null)
             .apply { addView(seg, LayoutParams(d(200f), -2).apply { marginStart = d(16f) }) })
-        rowLine(row("Analog at 40 MS/s", cpu(), "Analog only. The adapter receives twice as wide and tunes beside the channel, which keeps its blind spot out of the picture: cleaner at the edge of range. Needs a steady USB 3 link and more CPU; goes back to 20 MS/s by itself if the link cannot keep up.",
-            toggle("Analog at 40 MS/s", prefs.rate40, "rate40") { prefs.rate40 = it }))
-        addView(label(context, "If the readout shows dropped frames, turn these off first.", 13f, 400, K.TEXT3).apply { maxLines = 2 },
+        rowLine(row(tx("Analog at 40 MS/s"), cpu(), tx("Analog only. The adapter receives twice as wide and tunes beside the channel, which keeps its blind spot out of the picture: cleaner at the edge of range. Needs a steady USB 3 link and more CPU; goes back to 20 MS/s by itself if the link cannot keep up."),
+            toggle(tx("Analog at 40 MS/s"), prefs.rate40, "rate40") { prefs.rate40 = it }))
+        addView(label(context, tx("If the readout shows dropped frames, turn these off first."), 13f, 400, K.TEXT3).apply { maxLines = 2 },
             LayoutParams(-2, -2).apply { topMargin = d(12f) })
     }
 
-    private fun linkStatus() = page("Link status", "Channel · frequency, signal A and B, FPS and latency.").apply {
-        rowLine(row("Show on video", null, "Shown on the video view at all times.",
-            toggle("Show link status on video", prefs.readout, "readout") { prefs.readout = it }))
+    private fun linkStatus() = page(tx("Link status"), tx("Channel · frequency, signal A and B, FPS and latency.")).apply {
+        rowLine(row(tx("Show on video"), null, tx("Shown on the video view at all times."),
+            toggle(tx("Show link status on video"), prefs.readout, "readout") { prefs.readout = it }))
         val keys = listOf("left", "right", "top", "bottom")
-        val seg = Segmented(context, listOf("Left", "Right", "Top", "Bottom"), keys.indexOf(prefs.readoutPos).coerceAtLeast(0), 42f) {
+        val seg = Segmented(context, listOf(tx("Left"), tx("Right"), tx("Top"), tx("Bottom")), keys.indexOf(prefs.readoutPos).coerceAtLeast(0), 42f) {
             prefs.readoutPos = keys[it]; onChanged("readout_pos")
         }
-        rowLine(row("Position", null, "Left and right sit in the black bars beside a 4:3 picture, stacked. Top and bottom run along the screen edge in one line.", null)
+        rowLine(row(tx("Position"), null, tx("Left and right sit in the black bars beside a 4:3 picture, stacked. Top and bottom run along the screen edge in one line."), null)
             .apply { addView(seg, LayoutParams(d(300f), -2).apply { marginStart = d(16f) }) })
     }
 
-    private fun questView(q: QuestOptions) = page("Quest view", "Applies on Meta Quest only.").apply {
-        val pt = toggle("Passthrough", prefs.passthrough, "passthrough") { prefs.passthrough = it }
+    private fun questView(q: QuestOptions) = page(tx("Quest view"), tx("Applies on Meta Quest only.")).apply {
+        val pt = toggle(tx("Passthrough"), prefs.passthrough, "passthrough") { prefs.passthrough = it }
         if (!q.passthroughAvailable) { pt.isEnabled = false; pt.alpha = 0.5f }
-        rowLine(row("Passthrough", tag("More CPU", R.drawable.ic_chip),
-            if (q.passthroughAvailable) "Your room around the picture instead of black. Holds the CPU to the speed of the flat app, so Diversity may drop frames with it on."
-            else "This headset has no passthrough.", pt))
-        sliderRow("Picture size", "How wide the picture is in your view, 30° to 60°. Smaller is easier on the eyes.",
+        rowLine(row(tx("Passthrough"), tag(tx("More CPU"), R.drawable.ic_chip),
+            if (q.passthroughAvailable) tx("Your room around the picture instead of black. Holds the CPU to the speed of the flat app, so Diversity may drop frames with it on.")
+            else tx("This headset has no passthrough."), pt))
+        sliderRow(tx("Picture size"), tx("How wide the picture is in your view, 30° to 60°. Smaller is easier on the eyes."),
             SIZE_STEPS, sizeStep(prefs.pictureDeg), { "${sizeAt(it)}°" }) { prefs.pictureDeg = sizeAt(it); onChanged("picture_size") }
-        sliderRow("Distance", "How far the picture sits from your eyes.",
+        sliderRow(tx("Distance"), tx("How far the picture sits from your eyes."),
             DISTANCE_STEPS, distanceStep(prefs.distanceCm), { "%.1f m".format(java.util.Locale.US, distanceAt(it) / 100f) }) {
             prefs.distanceCm = distanceAt(it); onChanged("distance_cm")
         }
-        rowLine(row("Stats", null, "Radio and decoder figures in the top-left corner. Not saved.",
-            Toggle(context, "Stats") { q.onStats(it) }.also { it.checked = q.statsOn }))
+        rowLine(row(tx("Stats"), null, tx("Radio and decoder figures in the top-left corner. Not saved."),
+            Toggle(context, tx("Stats")) { q.onStats(it) }.also { it.checked = q.statsOn }))
     }
 
     // A row with a slider across it, live while dragging: the picture changes as the thumb moves.
@@ -204,15 +204,15 @@ class SettingsScreen(ctx: Context, private val prefs: Prefs, version: String, pr
         slider.layoutParams = slider.layoutParams.apply { width = LayoutParams.MATCH_PARENT }   // row() wraps what goes below
     }
 
-    private fun about(version: String) = page("About", null).apply {
-        rowLine(row("Kepyur", null, "Version", label(context, version, 15f, 600, K.TEXT2, mono = true)))
-        rowLine(row("Adapter", null, "", ready, adapterText))
-        rowLine(row("Report a problem", null, "Copies the app's log. Paste it into your report.", secondaryButton(context, "Copy log") { onCopyLog() }))
+    private fun about(version: String) = page(tx("About"), null).apply {
+        rowLine(row("Kepyur", null, tx("Version"), label(context, version, 15f, 600, K.TEXT2, mono = true)))
+        rowLine(row(tx("Adapter"), null, "", ready, adapterText))
+        rowLine(row(tx("Report a problem"), null, tx("Copies the app's log. Paste it into your report."), secondaryButton(context, tx("Copy log")) { onCopyLog() }))
         val devBody = LinearLayout(context).apply {
             orientation = VERTICAL; visibility = View.GONE
             background = box(0, 10f, context, K.BUTTON_LINE)
             setPadding(d(14f), 0, d(14f), 0)
-            addView(row("USB test", tag("Stops video", R.drawable.ic_warning), "Measures adapter throughput for bug reports. For developers.",
+            addView(row(tx("USB test"), tag(tx("Stops video"), R.drawable.ic_warning), tx("Measures adapter throughput for bug reports. For developers."),
                 runTest.apply { minHeight = d(48f); minimumHeight = d(48f); setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f) }, testText), LayoutParams(-1, -2))
         }
         val chevron = ImageView(context).apply { setImageDrawable(context.getDrawable(R.drawable.ic_back)!!.mutate().apply { setTint(K.TEXT2) }); rotation = 180f }
@@ -220,7 +220,7 @@ class SettingsScreen(ctx: Context, private val prefs: Prefs, version: String, pr
             gravity = Gravity.CENTER_VERTICAL; isClickable = true; isFocusable = true
             contentDescription = "Developer tools, collapsed"
             addView(chevron, LayoutParams(d(18f), d(18f)))
-            addView(label(context, "Developer tools", 14f, 600, K.TEXT2), LayoutParams(-2, -2).apply { marginStart = d(8f) })
+            addView(label(context, tx("Developer tools"), 14f, 600, K.TEXT2), LayoutParams(-2, -2).apply { marginStart = d(8f) })
             setOnClickListener {
                 val open = devBody.visibility != View.VISIBLE
                 devBody.visibility = if (open) View.VISIBLE else View.GONE

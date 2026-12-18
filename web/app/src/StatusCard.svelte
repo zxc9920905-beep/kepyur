@@ -5,6 +5,7 @@
   import Button from './widgets/Button.svelte';
   import { AppState, Tone } from './lib/signal.js';
   import { toneVar } from './lib/tone.js';
+  import { t } from './lib/i18n.js';
   let { app, mode = 'run', onguide } = $props();
   // the first visit's set-up should take seconds; past 20 s the browser will not do it (a private window, blocked storage)
   let slow = $state(false);
@@ -18,31 +19,39 @@
       setTimeout(() => (copied = false), 1500);
     } catch {}
   }
-  const tryAgain = { label: 'Try again', icon: 'refresh', primary: true, onclick: () => app.retry() };
+  const tryAgain = { label: t('Try again'), icon: 'refresh', primary: true, onclick: () => app.retry() };
+  const copyBtn = () => ({ label: t(copied ? 'Copied' : 'Copy details'), onclick: copy });
 
   const card = $derived.by(() => {
-    if (mode === 'no-usb') return { icon: 'warning', tone: Tone.CAUTION, title: 'Use Chrome or Edge',
-      body: 'kepyur needs Chrome or Edge on a computer: this browser cannot reach USB devices (WebUSB).', buttons: [] };
-    if (mode === 'unsupported' || (mode === 'prepare' && slow)) return { icon: 'warning', tone: Tone.CAUTION, title: 'kepyur could not set itself up',
-      body: 'This browser would not let kepyur install its offline copy, which the receiver needs. Use a normal (not private) Chrome or Edge window with site data allowed, then reload.',
-      buttons: [{ label: 'Reload', icon: 'refresh', primary: true, onclick: () => location.reload() }] };
-    if (mode === 'prepare') return { icon: 'pulse', tone: Tone.ACCENT, ring: true, title: 'Getting kepyur ready…',
-      body: 'The first visit saves kepyur on this computer, so it also works offline. This takes a few seconds.', buttons: [] };
+    if (mode === 'no-usb') return { icon: 'warning', tone: Tone.CAUTION, title: t('Use Chrome or Edge'),
+      body: t('kepyur needs Chrome or Edge on a computer: this browser cannot reach USB devices (WebUSB).'), buttons: [] };
+    if (mode === 'unsupported' || (mode === 'prepare' && slow)) return { icon: 'warning', tone: Tone.CAUTION, title: t('kepyur could not set itself up'),
+      body: t('This browser would not let kepyur install its offline copy, which the receiver needs. Use a normal (not private) Chrome or Edge window with site data allowed, then reload.'),
+      buttons: [{ label: t('Reload'), icon: 'refresh', primary: true, onclick: () => location.reload() }] };
+    if (mode === 'prepare') return { icon: 'pulse', tone: Tone.ACCENT, ring: true, title: t('Getting kepyur ready…'),
+      body: t('The first visit saves kepyur on this computer, so it also works offline. This takes a few seconds.'), buttons: [] };
     switch (app.state) {
-      case AppState.SWITCHING: return { icon: 'usb', tone: Tone.ACCENT, ring: true, title: 'Switching the adapter to USB 3…',
-        body: 'The adapter disconnects and reconnects once. Leave it plugged in.', buttons: [] };
-      case AppState.OPENING: return { icon: 'pulse', tone: Tone.ACCENT, ring: true, title: 'Starting the radio…',
-        body: 'Setting the adapter up as a 5.8 GHz video receiver.', buttons: [] };
-      case AppState.USB2: return { icon: 'warning', tone: Tone.CAUTION, title: 'The adapter is running at USB 2',
-        body: 'Video needs USB 3. Plug the adapter into a USB 3 port (usually blue), not a hub or a USB 2 port, and replug it.',
-        buttons: [tryAgain] };
+      case AppState.SWITCHING: return { icon: 'usb', tone: Tone.ACCENT, ring: true, title: t('Switching the adapter to USB 3…'),
+        body: t('The adapter disconnects and reconnects once. Leave it plugged in.'), buttons: [] };
+      case AppState.OPENING: return { icon: 'pulse', tone: Tone.ACCENT, ring: true, title: t('Starting the radio…'),
+        body: t('Setting the adapter up as a 5.8 GHz video receiver.'), buttons: [] };
+      case AppState.SWITCH_PICK: return { icon: 'usb', tone: Tone.CAUTION, title: t('Pick the adapter again'),
+        body: t('The adapter switched to USB 3 and came back as a new device: the browser needs you to pick it once more.'),
+        more: t('If the chooser does not list it, it did not come back at USB 3: unplug it, wait a few seconds and plug it into another USB 3 port (on a desktop, one on the back of the computer).'),
+        buttons: [{ label: t('Pick the adapter'), icon: 'usb', primary: true, onclick: () => app.connect(true) }] };
+      case AppState.DRIVER: return { icon: 'warning', tone: Tone.CRITICAL, title: app.errorTitle, body: app.errorBody, detail: app.errorDetail,
+        buttons: [{ label: t('How to fix it'), primary: true, onclick: onguide }, { ...tryAgain, primary: false }, copyBtn()] };
+      case AppState.USB2: return { icon: 'warning', tone: Tone.CAUTION, title: t('The adapter is running at USB 2'),
+        body: t('Video needs USB 3. Plug the adapter into a USB 3 port (usually blue), not a hub or a USB 2 port, and replug it.'),
+        buttons: [tryAgain, { label: t('Switch to USB 3 again'), onclick: () => app.forceUsb3() },
+          { label: t('Check at USB 2'), onclick: () => app.checkUsb2() }] };
       case AppState.ERROR: return { icon: 'warning', tone: Tone.CRITICAL, title: app.errorTitle, body: app.errorBody, detail: app.errorDetail,
-        buttons: [tryAgain, { label: copied ? 'Copied' : 'Copy details', onclick: copy },
-          ...(app.driverHint ? [{ label: 'Set up the driver (Windows)', onclick: onguide }] : [])] };
-      default: return { icon: 'usb', tone: Tone.TEXT, title: 'Plug in the adapter',
-        body: 'Plug your TP-Link Archer T4U v3, T3U or T3U Plus into a USB 3 port, then click Connect.',
-        buttons: [{ label: 'Connect', icon: 'usb', primary: true, onclick: () => app.connect(true) },
-          { label: 'First time on Windows?', onclick: onguide }] };
+        buttons: [tryAgain, copyBtn(),
+          ...(app.driverHint ? [{ label: t('Set up the driver (Windows)'), onclick: onguide }] : [])] };
+      default: return { icon: 'usb', tone: Tone.TEXT, title: t('Plug in the adapter'),
+        body: t('Plug your TP-Link Archer T4U v3, T3U or T3U Plus into a USB 3 port, then click Connect.'),
+        buttons: [{ label: t('Connect'), icon: 'usb', primary: true, onclick: () => app.connect(true) },
+          { label: t('First time on Windows?'), onclick: onguide }] };
     }
   });
 </script>
@@ -53,6 +62,7 @@
     <div class="disc" class:ring={card.ring}><Icon name={card.icon} size={28} /></div>
     <h2>{card.title}</h2>
     <p class="body">{card.body}</p>
+    {#if card.more}<p class="body more">{card.more}</p>{/if}
     {#if card.detail}<p class="detail">{card.detail}</p>{/if}
     {#if card.buttons.length}
       <div class="row">{#each card.buttons as b}<Button {...b} />{/each}</div>
@@ -72,6 +82,7 @@
   @keyframes spin { to { transform: rotate(360deg); } }
   h2 { margin: 16px 0 0; font: 600 22px var(--sans); color: var(--text); }
   .body { margin: 12px 0 0; font: 400 15px/1.2 var(--sans); color: var(--text2); }
+  .more { font-size: 14px; color: var(--text3); }
   .detail { margin: 12px 0 0; font: 400 12px var(--mono); color: var(--text3); overflow-wrap: anywhere; }
   .row { margin-top: 20px; display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
 </style>

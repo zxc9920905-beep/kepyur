@@ -41,17 +41,17 @@ class Controls(ctx: Context, private val onTune: () -> Unit, private val onStats
     init {
         orientation = VERTICAL
         visibility = GONE; alpha = 0f
-        item(R.drawable.ic_grid, 60f, "Tune", onTune) {
+        item(R.drawable.ic_grid, 60f, tx("Tune"), onTune) {
             LinearLayout(context).apply {
                 orientation = VERTICAL
                 addView(TextView(context).apply {
-                    text = "Tune"; typeface = Fonts.sans(context, 500); setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12f); setTextColor(K.TEXT3)
+                    text = tx("Tune"); typeface = Fonts.sans(context, 500); setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12f); setTextColor(K.TEXT3)
                 })
                 addView(channel)
             }
         }
-        statsIcon = item(R.drawable.ic_eye_off, 52f, "Stats, off", onStats) { word("Stats") }.getChildAt(0) as ImageView
-        item(R.drawable.ic_gear, 52f, "Settings", onSettings) { word("Settings") }
+        statsIcon = item(R.drawable.ic_eye_off, 52f, "Stats, off", onStats) { word(tx("Stats")) }.getChildAt(0) as ImageView
+        item(R.drawable.ic_gear, 52f, tx("Settings"), onSettings) { word(tx("Settings")) }
     }
 
     /** Eye when the stats are showing, crossed out when not. */

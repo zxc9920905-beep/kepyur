@@ -37,6 +37,9 @@ import org.json.JSONObject
 import java.util.concurrent.Executors
 import kotlin.math.abs
 
+/** The USB 3 switch: the adapter normally comes back in 1-3 s; past this it is not coming (no USB 3 lines). */
+const val SWITCH_WAIT_MS = 10_000L
+
 /**
  * kepyur: one screen. The 4:3 video fills it; over it, signal edges, static, a status pill and the readout.
  * Start-up and errors show a status card, then the last channel watched comes back by itself. The channel panel
@@ -60,6 +63,11 @@ open class MainActivity : Activity() {
     private var device: UsbDevice? = null
     private var conn: UsbDeviceConnection? = null
     private var expectReenumerate = false
+    private var switchStartedAt = 0L   // the USB 3 switch went out (elapsedRealtime): past SWITCH_WAIT_MS it failed
+    private var forceNext = false      // the USB 2 card's "Switch to USB 3 again": force the next switch
+    private var diagNext = false       // the USB 2 card's "Check at USB 2": open at USB 2 anyway, for a scan
+    internal var usb2Diag = false      // running at USB 2: scan only, no video
+    private lateinit var diagBanner: TextView
     private var mode = "normal"
     private val testPlan = ArrayDeque<Pair<Int, Double>>()
     private var testRunning = false
@@ -245,7 +253,7 @@ open class MainActivity : Activity() {
         }
         val c = usb.openDevice(d)
         if (c == null) {
-            fail("Could not open the adapter", "Is another app using it? Close other USB or Wi-Fi tools, then unplug the adapter and plug it back in.", "UsbManager.openDevice returned null")
+            fail(tx("Could not open the adapter"), tx("Is another app using it? Close other USB or Wi-Fi tools, then unplug the adapter and plug it back in."), "UsbManager.openDevice returned null")
             return
         }
         conn = c
@@ -253,14 +261,25 @@ open class MainActivity : Activity() {
         Native.log("adapter ${d.deviceName} ${"%04x:%04x".format(d.vendorId, d.productId)} fd=$fd")
         setState(AppState.OPENING)
         worker.execute {
-            val sw = Native.usb3Switch(fd)
-            if (sw.startsWith("requested")) {
+            val force = forceNext
+            forceNext = false
+            val sw = Native.usb3Switch(fd, force)
+            if (sw.startsWith("Requested") || sw.startsWith("requested")) {
                 // the adapter drops off the bus and comes back as SuperSpeed: a new device, a new permission
                 ui.post {
                     expectReenumerate = true
+                    switchStartedAt = SystemClock.elapsedRealtime()
                     c.close(); conn = null
                     setState(AppState.SWITCHING)
                     ui.postDelayed({ if (state == AppState.SWITCHING) connect() }, 4000)
+                    // not back at all: the plug, cable or port has no USB 3 lines (or is not pushed in)
+                    ui.postDelayed({
+                        if (state == AppState.SWITCHING && SystemClock.elapsedRealtime() - switchStartedAt >= SWITCH_WAIT_MS) {
+                            Native.log("usb3: the adapter did not come back within ${SWITCH_WAIT_MS / 1000} s")
+                            expectReenumerate = false
+                            setState(AppState.SWITCH_FAILED)
+                        }
+                    }, SWITCH_WAIT_MS)
                 }
                 return@execute
             }
@@ -268,9 +287,20 @@ open class MainActivity : Activity() {
             ui.post {
                 expectReenumerate = false
                 when {
-                    err.isNotEmpty() -> fail("The radio did not start", "Unplug the adapter, plug it back in and try again.", err)
-                    !Native.superspeed() -> setState(AppState.USB2)
+                    err.isNotEmpty() -> fail(tx("The radio did not start"), tx("Unplug the adapter, plug it back in and try again."), err)
+                    !Native.superspeed() && !diagNext -> setState(AppState.USB2)
+                    !Native.superspeed() -> {
+                        // the USB 2 check: the radio at USB 2 for a scan (the receiver captures in gaps), no video
+                        diagNext = false
+                        usb2Diag = true
+                        Native.log("usb2 check: scan only")
+                        setState(AppState.RUNNING)
+                        diagBanner.visibility = View.VISIBLE
+                        scan()
+                    }
                     else -> {
+                        usb2Diag = false
+                        diagBanner.visibility = View.GONE
                         setState(AppState.RUNNING)
                         startWork()
                         // the radio is up (an app start, a replug): back to the last channel; the start panel
@@ -324,7 +354,7 @@ open class MainActivity : Activity() {
                     Native.log("adapter detached${if (expectReenumerate) " (USB 3 switch)" else ""}")
                     if (!expectReenumerate) endTest()
                     if (state == AppState.RUNNING || state == AppState.OPENING || state == AppState.USB2) closeRadio()
-                    if (!expectReenumerate) setState(AppState.NO_ADAPTER)
+                    if (!expectReenumerate) { usb2Diag = false; diagBanner.visibility = View.GONE; setState(AppState.NO_ADAPTER) }
                 }
                 UsbManager.ACTION_USB_DEVICE_ATTACHED -> {
                     Native.log("adapter attached")
@@ -344,7 +374,7 @@ open class MainActivity : Activity() {
             if (ok) {
                 state = AppState.NO_ADAPTER
                 connect()
-            } else fail("Permission was denied", "Kepyur needs the adapter to receive video. Try again and tap Allow when Android asks.", "USB permission denied")
+            } else fail(tx("Permission was denied"), tx("Kepyur needs the adapter to receive video. Try again and tap Allow when Android asks."), "USB permission denied")
         }
     }
 
@@ -360,7 +390,7 @@ open class MainActivity : Activity() {
 
     // a row or Last used: the user's own choice
     internal fun pick(t: Tuned) {
-        if (state != AppState.RUNNING) return
+        if (state != AppState.RUNNING || usb2Diag) return   // (USB 2: too slow to watch)
         watch(t.hz)
         watchingHz = t.hz
         prefs.remember(t)
@@ -415,7 +445,7 @@ open class MainActivity : Activity() {
         lastRs = rs
         testLine = if (m == "test") (s.optJSONObject("test")?.let { "%.0f MS/s  %.0f s  banks %d / %d  gaps %d  restarts %d  dropped %d".format(java.util.Locale.US,
             it.optDouble("rate_msps"), it.optDouble("seconds"), it.optLong("banks"), it.optLong("expected"),
-            it.optLong("seq_gaps"), it.optLong("restarts"), it.optLong("queue_dropped")) } ?: "Starting\u2026") else if (testRunning) "Starting\u2026" else null
+            it.optLong("seq_gaps"), it.optLong("restarts"), it.optLong("queue_dropped")) } ?: tx("Starting\u2026")) else if (testRunning) tx("Starting\u2026") else null
         settings?.refresh(state == AppState.RUNNING, testLine)
         watchingHz = if (m == "watch") s.optDouble("watch_hz") else watchingHz
         pace(rs)
@@ -459,26 +489,33 @@ open class MainActivity : Activity() {
         state = s
         if (s != AppState.RUNNING) { closeTune(); closeSettings() }
         if (s != AppState.RUNNING) { controls.hide(); if (panelShown) showPanel(false) }   // no stale panel after a replug
+        if (s != AppState.RUNNING && ::diagBanner.isInitialized) diagBanner.visibility = View.GONE
         if (s == AppState.RUNNING || unplugged) card.hide() else {   // unplugged mid-flight: the video view's own warning, no card
             card.visibility = View.VISIBLE
             staticView.running = false; stripes.show(Tone.NONE, false)   // nothing animates under the card
         }
-        val again = { c: Context -> primaryButton(c, "Try again", R.drawable.ic_refresh) { closeRadio(); state = AppState.NO_ADAPTER; connect() } }
+        val again = { c: Context -> primaryButton(c, tx("Try again"), R.drawable.ic_refresh) { closeRadio(); forceNext = false; diagNext = false; state = AppState.NO_ADAPTER; connect() } }
         when (s) {
-            AppState.NO_ADAPTER -> showCard(CardSpec(R.drawable.ic_usb, Tone.TEXT, false, "Plug in the adapter",
-                "Connect the TP-Link Archer T4U v3 to your phone's USB-C port with a USB 3 OTG cable.", "Waiting for the adapter…", emptyList()))
-            AppState.PERMISSION -> showCard(CardSpec(R.drawable.ic_permission, Tone.TEXT, false, "Allow Kepyur to use the adapter",
-                "Android will ask for permission. Tap Allow, and tick \u201cAlways open Kepyur\u201d to skip this next time.", null,
-                listOf({ c: Context -> primaryButton(c, "Ask again") { connect() } })))
-            AppState.SWITCHING -> showCard(CardSpec(R.drawable.ic_usb, Tone.ACCENT, true, "Switching the adapter to USB 3…",
-                "The adapter disconnects and reconnects once. Leave it plugged in.", null, emptyList()))
-            AppState.OPENING -> showCard(CardSpec(R.drawable.ic_pulse, Tone.ACCENT, true, "Starting the radio…",
-                "Setting the adapter up as a 5.8 GHz video receiver.", null, emptyList()))
-            AppState.USB2 -> showCard(CardSpec(R.drawable.ic_warning, Tone.CAUTION, false, "The adapter is running at USB 2",
-                "Video needs USB 3. Plug it into a USB-C port that supports USB 3, with a USB 3 OTG cable (look for the SS mark). Most charging cables and hubs are USB 2 only.",
-                null, listOf(again, { c: Context -> secondaryButton(c, "How to check your cable") { showCableHelp(c) } })))
+            AppState.NO_ADAPTER -> showCard(CardSpec(R.drawable.ic_usb, Tone.TEXT, false, tx("Plug in the adapter"),
+                tx("Connect the TP-Link Archer T4U v3 to your phone's USB-C port with a USB 3 OTG cable."), tx("Waiting for the adapter…"), emptyList()))
+            AppState.PERMISSION -> showCard(CardSpec(R.drawable.ic_permission, Tone.TEXT, false, tx("Allow Kepyur to use the adapter"),
+                tx("Android will ask for permission. Tap Allow, and tick \u201cAlways open Kepyur\u201d to skip this next time."), null,
+                listOf({ c: Context -> primaryButton(c, tx("Ask again")) { connect() } })))
+            AppState.SWITCHING -> showCard(CardSpec(R.drawable.ic_usb, Tone.ACCENT, true, tx("Switching the adapter to USB 3…"),
+                tx("The adapter disconnects and reconnects once. Leave it plugged in."), null, emptyList()))
+            AppState.OPENING -> showCard(CardSpec(R.drawable.ic_pulse, Tone.ACCENT, true, tx("Starting the radio…"),
+                tx("Setting the adapter up as a 5.8 GHz video receiver."), null, emptyList()))
+            AppState.USB2 -> showCard(CardSpec(R.drawable.ic_warning, Tone.CAUTION, false, tx("The adapter is running at USB 2"),
+                tx("Video needs USB 3. Plug it into a USB-C port that supports USB 3, with a USB 3 OTG cable (look for the SS mark). Most charging cables and hubs are USB 2 only."),
+                null, listOf(again,
+                    { c: Context -> secondaryButton(c, tx("Switch to USB 3 again")) { closeRadio(); forceNext = true; state = AppState.NO_ADAPTER; connect() } },
+                    { c: Context -> secondaryButton(c, tx("Check at USB 2")) { closeRadio(); diagNext = true; state = AppState.NO_ADAPTER; connect() } },
+                    { c: Context -> secondaryButton(c, tx("How to check your cable")) { showCableHelp(c) } })))
+            AppState.SWITCH_FAILED -> showCard(CardSpec(R.drawable.ic_warning, Tone.CAUTION, false, tx("The adapter did not come back at USB 3"),
+                tx("The USB 3 lines of this port, cable or plug did not connect, so the adapter could not reconnect at USB 3. Unplug it, wait a few seconds and plug it into another USB 3 port (on a desktop, one on the back of the computer). On a phone, turn the USB-C plug over and push it in fully (take off the case)."),
+                null, listOf(again, { c: Context -> secondaryButton(c, tx("How to check your cable")) { showCableHelp(c) } })))
             AppState.ERROR -> showCard(CardSpec(R.drawable.ic_warning, Tone.CRITICAL, false, errorTitle, errorBody, errorDetail,
-                listOf(again, { c: Context -> secondaryButton(c, "Copy details") { copyDetails(c) } })))
+                listOf(again, { c: Context -> secondaryButton(c, tx("Copy details")) { copyDetails(c) } })))
             AppState.RUNNING -> {}
         }
     }
@@ -488,15 +525,15 @@ open class MainActivity : Activity() {
 
     internal fun showCableHelp(ctx: Context) {
         AlertDialog.Builder(ctx)
-            .setTitle("How to check your cable")
-            .setMessage("USB 3 cables and ports are marked SS (a USB symbol with \u201cSS\u201d, often blue inside). Use a USB 3 OTG cable from the adapter straight into a phone USB-C port that supports USB 3. A charging cable, a USB 2 OTG adapter or a hub usually means USB 2.")
-            .setPositiveButton("OK", null).show()
+            .setTitle(tx("How to check your cable"))
+            .setMessage(tx("USB 3 cables and ports are marked SS (a USB symbol with \u201cSS\u201d, often blue inside). Use a USB 3 OTG cable from the adapter straight into a phone USB-C port that supports USB 3. A charging cable, a USB 2 OTG adapter or a hub usually means USB 2."))
+            .setPositiveButton(tx("OK"), null).show()
     }
 
-    internal fun copyDetails(ctx: Context) = copy(ctx, "Kepyur details", "$errorTitle\n$errorDetail\n\n${logReport()}", "Copied")
+    internal fun copyDetails(ctx: Context) = copy(ctx, "Kepyur details", "$errorTitle\n$errorDetail\n\n${logReport()}", tx("Copied"))
 
     /** Settings' Report a problem. */
-    internal fun copyLog(ctx: Context) = copy(ctx, "Kepyur log", logReport(), "Log copied")
+    internal fun copyLog(ctx: Context) = copy(ctx, "Kepyur log", logReport(), tx("Log copied"))
 
     private fun copy(ctx: Context, label: String, text: String, toast: String) {
         (getSystemService(CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText(label, text))
@@ -561,6 +598,16 @@ open class MainActivity : Activity() {
             }
             true
         }
+        // the USB 2 check: what the view can and cannot show
+        diagBanner = label(this, tx("USB 2 check: scan only, no video") + "\n" +
+            tx("The adapter works, but this link is USB 2, too slow for video. A scan still shows which channels carry a video transmitter and how strong it is."),
+            13f, 500, K.CAUTION).apply {
+            visibility = View.GONE
+            setBackgroundColor(Color.argb(217, 4, 6, 8))
+            setPadding(dpi(14f), dpi(10f), dpi(14f), dpi(10f))
+            maxLines = 4
+        }
+        root.addView(diagBanner, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = dpi(12f); marginStart = dpi(60f); marginEnd = dpi(60f) })
         card = StatusCard(this)
         root.addView(card, FrameLayout.LayoutParams(-1, -1))   // above everything, hidden while running
         root.addOnLayoutChangeListener { _, _, _, r, _, _, _, oldR, _ -> if (r != oldR) layoutPanel() }
@@ -651,7 +698,7 @@ open class MainActivity : Activity() {
         if (state != AppState.RUNNING) return   // the test needs the radio (the Quest's Settings opens without it)
         if (!testRunning) {   // a second tap before the next status would restart the plan
             mode = "usbtest"; startWork()
-            settings?.refresh(true, "Starting\u2026")
+            settings?.refresh(true, tx("Starting\u2026"))
         }
     }
 

@@ -1,4 +1,5 @@
 <script>
+  import { t } from './lib/i18n.js';
   // TuneScreen.kt: pick a channel by hand. Recent on the left, the band grid on the right.
   import Sheet from './widgets/Sheet.svelte';
   import SourceBadge from './widgets/SourceBadge.svelte';
@@ -10,10 +11,10 @@
   const isCurrent = (hz) => current != null && Math.abs(current.hz - hz) <= 1e6;
 </script>
 
-<Sheet back="Channels" title="Tune manually" {onback}>
+<Sheet back={t('Channels')} title={t('Tune manually')} {onback}>
   <div class="body">
     <div class="recent">
-      <div class="rhead"><Icon name="clock" size={15} /><span>Recent</span></div>
+      <div class="rhead"><Icon name="clock" size={15} /><span>{t('Recent')}</span></div>
       {#each recent as t}
         {@const on = isCurrent(t.hz)}
         {@const name = channelLabel(nearestChannel(channels, t.hz / 1e6)?.name ?? '', t.hz / 1e6)}
@@ -23,7 +24,7 @@
         </button>
       {/each}
     </div>
-    <div class="grid" role="grid" aria-label="Channels">
+    <div class="grid" role="grid" aria-label={t('Channels')}>
       <div class="grow head"><span></span>{#each [1, 2, 3, 4, 5, 6, 7, 8] as i}<span>{i}</span>{/each}</div>
       {#each grid as [band, cs]}
         <div class="grow" role="row">

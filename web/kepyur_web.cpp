@@ -93,7 +93,8 @@ std::string port_path(libusb_device *d) {
 }
 
 // The 8812BU enumerates at USB 2 after a plug; 40 MS/s scans need USB 3. Find the paired one and switch it.
-std::string usb3() {
+// force: switch even when the chip reads as if it had tried already (usbmode.h; the card's "Switch to USB 3 again").
+std::string usb3(bool force = false) {
   libusb_context *ctx = nullptr;
   if (libusb_init(&ctx) != 0) return "Failed: libusb_init";
   libusb_device **list = nullptr;
@@ -115,7 +116,7 @@ std::string usb3() {
   if (bus < 0) return "NotFound";
   if (speed >= LIBUSB_SPEED_SUPER) return "NotNeeded";
   std::string detail;
-  const auto r = wsdr::request_usb3(wsdr::kPid8812bu, bus, port, &detail);
+  const auto r = wsdr::request_usb3(wsdr::kPid8812bu, bus, port, &detail, force);
   return std::string(wsdr::usb3_switch_name(r)) + (detail.empty() ? "" : ": " + detail);
 }
 
@@ -139,7 +140,9 @@ void run(const std::string &line) {
   };
   try {
     if (op == "usb3") {
-      reply(op, true, usb3());
+      std::string arg;
+      in >> arg;
+      reply(op, true, usb3(arg == "force"));
     } else if (op == "open") {
       g_radio->open(-1);
       reply(op, true, g_radio->superspeed() ? "USB 3" : "USB 2");

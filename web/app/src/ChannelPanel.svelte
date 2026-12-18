@@ -1,4 +1,5 @@
 <script>
+  import { t } from './lib/i18n.js';
   // ChannelPanel.kt: the right-docked list of what the scan found; scan progress and Stop while scanning. While
   // nothing is watched it is the start screen: held open (no X), Last used on top, and a "Scan" prompt until the first scan.
   import Icon from './widgets/Icon.svelte';
@@ -8,6 +9,7 @@
   import { rowState, panelRows, countText, pilotLabel } from './lib/panel.js';
   import { channelLabel, nearestChannel } from './lib/channels.js';
   import { toneVar } from './lib/tone.js';
+  import { tf } from './lib/i18n.js';
   let { app, width, ontune, onsettings } = $props();
 
   let scanned = $state(false); // a scan has run since the page opened: until then the empty list asks for one
@@ -23,28 +25,28 @@
 </script>
 
 <aside class="panel" style:width="{width}px" style:transform={app.panelShown ? 'none' : `translateX(${width}px)`}
-  aria-label="Channels" aria-hidden={!app.panelShown} inert={!app.panelShown}>
+  aria-label={t('Channels')} aria-hidden={!app.panelShown} inert={!app.panelShown}>
   <header>
-    <h2>Channels</h2>
+    <h2>{t('Channels')}</h2>
     <span class="count">{s ? countText(s.mode, s.pilots.length) : ''}</span>
-    <button class="icon" aria-label="Settings" onclick={onsettings}><Icon name="gear" size={22} /></button>
+    <button class="icon" aria-label={t('Settings')} onclick={onsettings}><Icon name="gear" size={22} /></button>
     {#if !app.panelHeld}
-      <button class="icon" aria-label="Close channel list" onclick={() => (app.panelShown = false)}><Icon name="close" size={22} /></button>
+      <button class="icon" aria-label={t('Close channel list')} onclick={() => (app.panelShown = false)}><Icon name="close" size={22} /></button>
     {/if}
   </header>
 
   {#if scanning}
     <div class="scanbar">
       <div class="col">
-        <div class="line"><span class="title">Scanning</span><span class="step">step {s.scanStep} of {s.scanSteps}</span></div>
+        <div class="line"><span class="title">{t('Scanning')}</span><span class="step">{tf.step(s.scanStep, s.scanSteps)}</span></div>
         <div class="progress"><div style:width="{s.scanSteps > 0 ? (100 * s.scanStep) / s.scanSteps : 0}%"></div></div>
-        <div class="listening">listening on {label(s.freqHz)}</div>
+        <div class="listening">{tf.listening(label(s.freqHz))}</div>
       </div>
-      <Button label="Stop" small onclick={() => app.stopScan()} />
+      <Button label={t('Stop')} small onclick={() => app.stopScan()} />
     </div>
   {:else}
     <div class="idlebar">
-      <div class="grow"><Button label={scanned ? 'Rescan' : 'Scan'} icon="refresh" small onclick={() => app.scanFor()} /></div>
+      <div class="grow"><Button label={t(scanned ? 'Rescan' : 'Scan')} icon="refresh" small onclick={() => app.scanFor()} /></div>
     </div>
   {/if}
   <div class="rule"></div>
@@ -52,7 +54,7 @@
   {#if last}
     <button class="last" onclick={() => app.pick(last)}>
       <span class="dim"><Icon name="clock" size={18} /></span>
-      <span class="lcol"><span class="small">Last used</span><span class="lname">{label(last.hz)}</span></span>
+      <span class="lcol"><span class="small">{t('Last used')}</span><span class="lname">{label(last.hz)}</span></span>
       <SourceBadge std="Analog" />
     </button>
   {/if}
@@ -60,9 +62,9 @@
   <div class="list">
     {#if nothing}
       <div class="empty">
-        <h3>{scanned ? 'Nothing found' : 'Scan to find your video'}</h3>
-        <p>{scanned ? 'Is the drone powered, and its video transmitter on?' : 'Scan looks across the 5.8 GHz bands.'}</p>
-        <Button label={scanned ? 'Rescan' : 'Scan'} icon="refresh" primary small onclick={() => app.scanFor()} />
+        <h3>{t(scanned ? 'Nothing found' : 'Scan to find your video')}</h3>
+        <p>{t(scanned ? 'Is the drone powered, and its video transmitter on?' : 'Scan looks across the 5.8 GHz bands.')}</p>
+        <Button label={t(scanned ? 'Rescan' : 'Scan')} icon="refresh" primary small onclick={() => app.scanFor()} />
       </div>
     {:else}
       {#each rows as p (p.mhz)}
@@ -81,7 +83,7 @@
   </div>
 
   <div class="rule"></div>
-  <div class="foot"><Button label="Tune manually" icon="grid" small onclick={ontune} /></div>
+  <div class="foot"><Button label={t('Tune manually')} icon="grid" small onclick={ontune} /></div>
 </aside>
 
 <style>

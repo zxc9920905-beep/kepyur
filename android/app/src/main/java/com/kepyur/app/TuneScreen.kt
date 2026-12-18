@@ -20,13 +20,13 @@ class TuneScreen(ctx: Context, private val channels: List<Channel>, private val 
         val d = { v: Float -> ctx.dpi(v) }
         val bar = LinearLayout(ctx).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(d(8f), 0, d(16f), 0) }
         bar.addView(TextView(ctx).apply {
-            text = "Channels"; typeface = Fonts.sans(ctx, 500); textSize = 14f; setTextColor(K.TEXT2)
+            text = tx("Channels"); typeface = Fonts.sans(ctx, 500); textSize = 14f; setTextColor(K.TEXT2)
             gravity = Gravity.CENTER_VERTICAL; isClickable = true; isFocusable = true
             setCompoundDrawablesWithIntrinsicBounds(ctx.getDrawable(R.drawable.ic_back)!!.mutate().apply { setTint(K.TEXT2) }, null, null, null)
             setPadding(d(6f), 0, d(12f), 0)
             setOnClickListener { onBack() }
         }, LayoutParams(-2, d(48f)))
-        bar.addView(label(ctx, "Tune manually", 18f, 600, K.TEXT), LayoutParams(-2, -2).apply { marginStart = d(12f) })
+        bar.addView(label(ctx, tx("Tune manually"), 18f, 600, K.TEXT), LayoutParams(-2, -2).apply { marginStart = d(12f) })
         addView(bar, LayoutParams(-1, d(64f)))
 
         val body = LinearLayout(ctx).apply { setPadding(d(16f), 0, d(16f), d(16f)) }
@@ -34,7 +34,7 @@ class TuneScreen(ctx: Context, private val channels: List<Channel>, private val 
         rec.addView(LinearLayout(ctx).apply {
             gravity = Gravity.CENTER_VERTICAL
             addView(ImageView(ctx).apply { setImageDrawable(ctx.getDrawable(R.drawable.ic_clock)!!.mutate().apply { setTint(K.TEXT3) }) }, LayoutParams(d(15f), d(15f)))
-            addView(label(ctx, "Recent", 13f, 500, K.TEXT3), LayoutParams(-2, -2).apply { marginStart = d(6f) })
+            addView(label(ctx, tx("Recent"), 13f, 500, K.TEXT3), LayoutParams(-2, -2).apply { marginStart = d(6f) })
         }, LayoutParams(-1, d(18f)))
         recent.forEach { rec.addView(recentTile(it), LayoutParams(-1, d(62f)).apply { topMargin = d(8f) }) }
         body.addView(rec, LayoutParams(d(176f), -1))

@@ -15,6 +15,7 @@
   import { AppState } from './lib/signal.js';
   import { fakeWorker, fakeUsb, fakeScenario } from './lib/fakeworker.js';
   import { startupMode } from './lib/startup.js';
+  import { t } from './lib/i18n.js';
 
   const q = new URLSearchParams(location.search);
   const FAKE = q.has('fake');
@@ -95,7 +96,7 @@
 {#if running && !app.panelShown}
   <Controls bind:this={controls} {app} ontune={() => { controls?.hide(); app.panelShown = true; }} onsettings={() => (settings = true)} />
 {/if}
-<button class="fs" class:idle title={fs ? 'Exit full screen (F)' : 'Full screen (F)'} aria-label="Full screen" onclick={toggleFullscreen}>
+<button class="fs" class:idle title={t(fs ? 'Exit full screen (F)' : 'Full screen (F)')} aria-label={t('Full screen (F)')} onclick={toggleFullscreen}>
   <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6">
     <path d={fs ? 'M5.5 1.5v4h-4M14.5 5.5h-4v-4M10.5 14.5v-4h4M1.5 10.5h4v4' : 'M1.5 5.5v-4h4M10.5 1.5h4v4M14.5 10.5v4h-4M5.5 14.5h-4v-4'} />
   </svg>
@@ -108,11 +109,19 @@
     ontune={(t) => { tune = false; app.pick(t); }} onback={() => { tune = false; app.panelShown = true; }} />
 {/if}
 {#if settings && running}<SettingsScreen {app} debug={DEBUG} onback={() => (settings = false)} />{/if}
+{#if running && app.usb2Diag}
+  <div class="diag" role="status"><b>{t('USB 2 check: scan only, no video')}</b>
+    <span>{t('The adapter works, but this link is USB 2, too slow for video. A scan still shows which channels carry a video transmitter and how strong it is.')}</span></div>
+{/if}
 {#if showCard}<StatusCard {app} {mode} onguide={() => (guide = true)} />{/if}
 {#if guide}<DriverGuide onback={() => (guide = false)} />{/if}
 {#if DEBUG}<Debug {app} />{/if}
 
 <style>
+  .diag { position: fixed; top: 12px; left: 50%; transform: translateX(-50%); z-index: 12; max-width: min(640px, 70vw);
+    padding: 10px 14px; border-radius: 10px; background: rgb(4 6 8 / 85%); border: 1px solid var(--caution);
+    display: flex; flex-direction: column; gap: 4px; font: 400 13px/1.3 var(--sans); color: var(--text2); pointer-events: none; }
+  .diag b { color: var(--caution); font: 600 14px var(--sans); }
   .fs { position: fixed; right: 12px; bottom: 12px; z-index: 6; width: 40px; height: 40px; display: grid; place-items: center;
     border-radius: 10px; border: 1px solid var(--line); background: rgb(4 6 8 / 70%); color: var(--text2); cursor: pointer; transition: opacity 300ms; }
   .fs.idle { opacity: 0; }

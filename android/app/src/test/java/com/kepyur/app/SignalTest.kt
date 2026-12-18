@@ -229,4 +229,15 @@ class SignalTest {
         assertEquals(Sheet.STATUS_CARD, sheetFor(AppState.NO_ADAPTER, "idle", false))
         assertEquals(Sheet.STATUS_CARD, sheetFor(AppState.SWITCHING, "watch", true))
     }
+
+    // the gain right up, a low reading and no steady picture 5 s after a tune: the pill says what to check
+    @Test fun weak_signal_hint() {
+        val t = SignalTracker()
+        t.tuned(0)
+        assertEquals("Searching", t.update(st(locked = false, ant = listOf(-6.0, -6.0)), 3000, false).pill?.title)
+        assertEquals(Pill("Weak signal", "check the VTX: powered, not in pit mode, same channel", Tone.CAUTION),
+            t.update(st(locked = false, ant = listOf(-6.0, -6.0)), 6000, false).pill)
+        assertEquals("Weak signal", t.update(st(locked = true, fps = 3.1, ant = listOf(-6.0, -6.0)), 7000, false).pill?.title)
+        assertNull(t.update(st(locked = true, fps = 59.9), 8000, false).pill)
+    }
 }

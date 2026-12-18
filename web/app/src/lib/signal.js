@@ -2,6 +2,7 @@
 // the static), from each status. A port, kept in step with the Kotlin by signal.test.js.
 import { Tone } from './tone.js';
 import { channelLabel } from './channels.js';
+import { t, tf } from './i18n.js';
 
 export { Tone };
 
@@ -12,6 +13,10 @@ export const LAT_RISE_MS = 30; // over the lowest latency since this lock
 export const FPS_DROP = 0.9; // of the highest fps since this lock
 export const BACK_MS = 1500;
 export const TUNING_MS = 2000;
+// the gain the radio has turned up to while the picture will not hold: the VTX is off, in pit mode or elsewhere
+export const WEAK_GAIN_DB = 24;
+export const WEAK_FPS = 20;
+export const WEAK_AFTER_MS = 5000; // after a tune: time to lock before calling the link weak
 
 const row = (letter, text, fraction, tone, active = false) => ({ letter, text, fraction, tone, active });
 
@@ -80,15 +85,21 @@ export class SignalTracker {
     if (lost || unplugged) both(Tone.CRITICAL);
 
     const ch = w ? channelLabel(w.name, w.mhz) : '';
+    // the gain turned right up and still no steady picture: say what to check on the drone
+    const bestDb = Math.max(-Infinity, ...dbs.filter((d) => Number.isFinite(d)));
+    const settled = this.#tunedAt == null || nowMs - this.#tunedAt >= WEAK_AFTER_MS;
+    const weak = w != null && !unplugged && settled && s.gainDb >= WEAK_GAIN_DB && bestDb < WEAK_DB_ANALOG
+      && (searching || lost || (locked && w.fps < WEAK_FPS));
     const pill =
-      unplugged ? { title: 'Adapter unplugged', detail: 'plug it back in', tone: Tone.CRITICAL }
-        : s.mode === 'scan' ? { title: 'Scanning…', detail: `step ${s.scanStep} of ${s.scanSteps}`, tone: Tone.TEXT }
-          : usbBad ? { title: 'USB link unstable', detail: '', tone: Tone.CRITICAL }
-            : tuning ? { title: 'Tuning', detail: ch, tone: Tone.TEXT }
-              : searching ? { title: 'Searching', detail: ch, tone: Tone.CAUTION }
-                : lost ? { title: 'Signal lost', detail: 'picture returns by itself', tone: Tone.CRITICAL }
-                  : s.mode === 'idle' && s.pilots.length === 0 ? { title: 'No signal', detail: '', tone: Tone.TEXT }
-                    : null;
+      unplugged ? { title: t('Adapter unplugged'), detail: t('plug it back in'), tone: Tone.CRITICAL }
+        : s.mode === 'scan' ? { title: t('Scanning…'), detail: tf.step(s.scanStep, s.scanSteps), tone: Tone.TEXT }
+          : usbBad ? { title: t('USB link unstable'), detail: '', tone: Tone.CRITICAL }
+            : tuning ? { title: t('Tuning'), detail: ch, tone: Tone.TEXT }
+              : weak ? { title: t('Weak signal'), detail: t('check the VTX: powered, not in pit mode, same channel'), tone: Tone.CAUTION }
+                : searching ? { title: t('Searching'), detail: ch, tone: Tone.CAUTION }
+                  : lost ? { title: t('Signal lost'), detail: t('picture returns by itself'), tone: Tone.CRITICAL }
+                    : s.mode === 'idle' && s.pilots.length === 0 ? { title: t('No signal'), detail: '', tone: Tone.TEXT }
+                      : null;
     return {
       channel: ch, antennas,
       fps: locked ? w.fps.toFixed(1) : '—', fpsTone,
@@ -100,8 +111,10 @@ export class SignalTracker {
   }
 }
 
+// SWITCH_PICK: the USB 3 switch went out and the adapter is not back (or back as a device the page may not use yet);
+// DRIVER: Windows has put its own driver back on the adapter (the page sees it but cannot open it)
 export const AppState = { NO_ADAPTER: 'no-adapter', PERMISSION: 'permission', SWITCHING: 'switching', OPENING: 'opening',
-  RUNNING: 'running', USB2: 'usb2', ERROR: 'error' };
+  RUNNING: 'running', USB2: 'usb2', ERROR: 'error', SWITCH_PICK: 'switch-pick', DRIVER: 'driver' };
 export const Sheet = { STATUS_CARD: 'card', PANEL: 'panel', NONE: 'none' }; // PANEL: the channel panel held open as the start screen
 
 // Unplugged mid-flight keeps the video view (last frame, red edges, pill) instead of the start-up card.

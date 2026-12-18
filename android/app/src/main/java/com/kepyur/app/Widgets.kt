@@ -131,7 +131,7 @@ class SignalBars(ctx: Context) : View(ctx) {
         set(v) { field = v.coerceIn(0, 4); contentDescription = words[field] + ", $field of 4 bars"; invalidate() }
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
     private val hs = floatArrayOf(8f, 12f, 16f, 20f)
-    private val words = listOf("No signal", "Weak signal", "Fair signal", "Good signal", "Strong signal")
+    private val words = listOf(tx("No signal"), tx("Weak signal"), tx("Fair signal"), tx("Good signal"), tx("Strong signal"))
 
     init { importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_YES; contentDescription = words[0] + ", 0 of 4 bars" }
 

@@ -6,14 +6,15 @@
   import Button from './widgets/Button.svelte';
   import Icon from './widgets/Icon.svelte';
   import { AppState } from './lib/signal.js';
+  import { t, lang, setLang } from './lib/i18n.js';
   let { app, debug = false, onback } = $props();
 
   let page = $state(0);
   let dev = $state(false);
-  const PAGES = ['Video', 'Link status', 'About'];
+  const PAGES = ['Video', 'Link status', 'About'].map(t);
   const modes = ['combine', 'best'];
   const positions = ['left', 'right', 'top', 'bottom'];
-  const adapter = $derived(app.status ? `${app.status.chip || 'Adapter'} · USB ${app.status.usb3 ? 3 : 2}` : '');
+  const adapter = $derived(app.status ? `${app.status.chip || t('Adapter')} · USB ${app.status.usb3 ? 3 : 2}` : '');
   const build = typeof __BUILD__ === 'string' ? __BUILD__ : 'dev';
   let copied = $state(false);
   async function copyLog() {
@@ -25,7 +26,7 @@
   }
 </script>
 
-<Sheet title="Settings" {onback}>
+<Sheet title={t('Settings')} {onback}>
   <nav>
     {#each PAGES as p, i}
       <button class:on={page === i} aria-current={page === i ? 'page' : undefined} onclick={() => (page = i)}><span class="bar"></span>{p}</button>
@@ -33,57 +34,62 @@
   </nav>
   <div class="scroll">
     {#if page === 0}
-      <h2>Video</h2><p class="sub">Settings that cost CPU or add latency say so.</p>
+      <h2>{t('Video')}</h2><p class="sub">{t('Settings that cost CPU or add latency say so.')}</p>
       <div class="row">
-        <div class="col"><div class="head"><b>Colour filter</b><span class="tag"><Icon name="chip" size={12} />More CPU</span></div>
-          <p>Fewer rainbow fringes on fine detail and OSD text. Uses more CPU.</p></div>
-        <Toggle label="Colour filter" checked={app.settings.comb} onchange={(v) => app.setPref('comb', v)} />
+        <div class="col"><div class="head"><b>{t('Colour filter')}</b><span class="tag"><Icon name="chip" size={12} />{t('More CPU')}</span></div>
+          <p>{t('Fewer rainbow fringes on fine detail and OSD text. Uses more CPU.')}</p></div>
+        <Toggle label={t('Colour filter')} checked={app.settings.comb} onchange={(v) => app.setPref('comb', v)} />
       </div>
       <div class="row">
-        <div class="col"><div class="head"><b>Diversity</b><span class="tag"><Icon name="chip" size={12} />More CPU</span></div>
-          <p>Combine adds both antennas (A and B) together: the steadiest picture through fades, more CPU. Best receives on the better one alone: less CPU.</p></div>
-        <div class="w200"><Segmented options={['Combine', 'Best']} selected={Math.max(modes.indexOf(app.settings.diversity), 0)} label="Diversity"
+        <div class="col"><div class="head"><b>{t('Diversity')}</b><span class="tag"><Icon name="chip" size={12} />{t('More CPU')}</span></div>
+          <p>{t('Combine adds both antennas (A and B) together: the steadiest picture through fades, more CPU. Best receives on the better one alone: less CPU.')}</p></div>
+        <div class="w200"><Segmented options={['Combine', 'Best'].map(t)} selected={Math.max(modes.indexOf(app.settings.diversity), 0)} label={t('Diversity')}
           onselect={(i) => app.setPref('diversity', modes[i])} /></div>
       </div>
       <div class="row">
-        <div class="col"><div class="head"><b>Analog at 40 MS/s</b><span class="tag"><Icon name="chip" size={12} />More CPU</span></div>
-          <p>Analog only. The adapter receives twice as wide and tunes beside the channel, which keeps its blind spot out of the picture: cleaner at the edge of range. Needs a steady USB 3 link and more CPU; goes back to 20 MS/s by itself if the link cannot keep up.</p></div>
-        <Toggle label="Analog at 40 MS/s" checked={app.settings.rate40} onchange={(v) => app.setPref('rate40', v)} />
+        <div class="col"><div class="head"><b>{t('Analog at 40 MS/s')}</b><span class="tag"><Icon name="chip" size={12} />{t('More CPU')}</span></div>
+          <p>{t('Analog only. The adapter receives twice as wide and tunes beside the channel, which keeps its blind spot out of the picture: cleaner at the edge of range. Needs a steady USB 3 link and more CPU; goes back to 20 MS/s by itself if the link cannot keep up.')}</p></div>
+        <Toggle label={t('Analog at 40 MS/s')} checked={app.settings.rate40} onchange={(v) => app.setPref('rate40', v)} />
       </div>
-      <p class="sub foot">If the readout shows dropped frames, turn these off first.</p>
+      <p class="sub foot">{t('If the readout shows dropped frames, turn these off first.')}</p>
     {:else if page === 1}
-      <h2>Link status</h2><p class="sub">Channel · frequency, signal A and B, FPS and latency.</p>
+      <h2>{t('Link status')}</h2><p class="sub">{t('Channel · frequency, signal A and B, FPS and latency.')}</p>
       <div class="row">
-        <div class="col"><div class="head"><b>Show on video</b></div><p>Shown on the video view at all times.</p></div>
-        <Toggle label="Show link status on video" checked={app.settings.readout} onchange={(v) => app.setPref('readout', v)} />
+        <div class="col"><div class="head"><b>{t('Show on video')}</b></div><p>{t('Shown on the video view at all times.')}</p></div>
+        <Toggle label={t('Show link status on video')} checked={app.settings.readout} onchange={(v) => app.setPref('readout', v)} />
       </div>
       <div class="row">
-        <div class="col"><div class="head"><b>Position</b></div>
-          <p>Left and right sit in the black bars beside a 4:3 picture, stacked. Top and bottom run along the screen edge in one line.</p></div>
-        <div class="w300"><Segmented options={['Left', 'Right', 'Top', 'Bottom']} selected={Math.max(positions.indexOf(app.settings.readoutPos), 0)}
-          label="Position" onselect={(i) => app.setPref('readoutPos', positions[i])} /></div>
+        <div class="col"><div class="head"><b>{t('Position')}</b></div>
+          <p>{t('Left and right sit in the black bars beside a 4:3 picture, stacked. Top and bottom run along the screen edge in one line.')}</p></div>
+        <div class="w300"><Segmented options={['Left', 'Right', 'Top', 'Bottom'].map(t)} selected={Math.max(positions.indexOf(app.settings.readoutPos), 0)}
+          label={t('Position')} onselect={(i) => app.setPref('readoutPos', positions[i])} /></div>
       </div>
     {:else}
-      <h2>About</h2>
-      <div class="row"><div class="col"><div class="head"><b>Kepyur</b></div><p>Version</p></div><span class="mono">{build}</span></div>
+      <h2>{t('About')}</h2>
+      <div class="row"><div class="col"><div class="head"><b>Kepyur</b></div><p>{t('Version')}</p></div><span class="mono">{build}</span></div>
       <div class="row">
-        <div class="col"><div class="head"><b>Adapter</b></div><p class="mono2">{adapter}</p></div>
-        {#if app.state === AppState.RUNNING}<span class="ready"><Icon name="check" size={18} />Ready</span>{/if}
+        <div class="col"><div class="head"><b>{t('Language')}</b></div><p>中文 / English</p></div>
+        <div class="w200"><Segmented options={['中文', 'English']} selected={lang === 'zh' ? 0 : 1} label={t('Language')}
+          onselect={(i) => setLang(i === 0 ? 'zh' : 'en')} /></div>
       </div>
       <div class="row">
-        <div class="col"><div class="head"><b>Report a problem</b></div><p>Copies the app's log. Paste it into your report.</p></div>
-        <Button label={copied ? 'Copied' : 'Copy log'} small onclick={copyLog} />
+        <div class="col"><div class="head"><b>{t('Adapter')}</b></div><p class="mono2">{adapter}</p></div>
+        {#if app.state === AppState.RUNNING}<span class="ready"><Icon name="check" size={18} />{t('Ready')}</span>{/if}
+      </div>
+      <div class="row">
+        <div class="col"><div class="head"><b>{t('Report a problem')}</b></div><p>{t("Copies the app's log. Paste it into your report.")}</p></div>
+        <Button label={t(copied ? 'Copied' : 'Copy log')} small onclick={copyLog} />
       </div>
       <button class="dev" aria-expanded={dev} onclick={() => (dev = !dev)}>
-        <span class="chev" class:open={dev}><Icon name="back" size={18} /></span>Developer tools
+        <span class="chev" class:open={dev}><Icon name="back" size={18} /></span>{t('Developer tools')}
       </button>
       {#if dev}
         <div class="devbody">
           <div class="row">
-            <div class="col"><div class="head"><b>USB test</b><span class="tag"><Icon name="warning" size={12} />Stops video</span></div>
-              <p>Measures adapter throughput for bug reports. For developers.</p>
+            <div class="col"><div class="head"><b>{t('USB test')}</b><span class="tag"><Icon name="warning" size={12} />{t('Stops video')}</span></div>
+              <p>{t('Measures adapter throughput for bug reports. For developers.')}</p>
               {#if app.testLine}<p class="mono2">{app.testLine}</p>{/if}</div>
-            <Button label="Run test" small disabled={app.testLine != null} onclick={() => app.startUsbTest()} />
+            <Button label={t('Run test')} small disabled={app.testLine != null} onclick={() => app.startUsbTest()} />
           </div>
         </div>
       {/if}

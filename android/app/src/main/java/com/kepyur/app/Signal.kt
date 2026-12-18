@@ -11,6 +11,10 @@ const val LAT_RISE_MS = 30.0      // over the lowest latency since this lock
 const val FPS_DROP = 0.9          // of the highest fps since this lock
 const val BACK_MS = 1500L
 const val TUNING_MS = 2000L
+// the gain the radio has turned up to while the picture will not hold: the VTX is off, in pit mode or elsewhere
+const val WEAK_GAIN_DB = 24.0
+const val WEAK_FPS = 20.0
+const val WEAK_AFTER_MS = 5000L   // after a tune: time to lock before calling the link weak
 
 enum class Tone { NONE, TEXT, MUTED, ACCENT, CAUTION, CRITICAL }   // edges: worst wins by this order
 data class AntennaRow(val letter: String, val text: String, val fraction: Float, val tone: Tone,
@@ -81,14 +85,20 @@ class SignalTracker {
         if (lost || unplugged) both(Tone.CRITICAL)
 
         val ch = w?.let { channelLabel(it.name, it.mhz) } ?: ""
+        // the gain turned right up, a low reading and still no steady picture: say what to check on the drone
+        val bestDb = s.antSnrDb.ifEmpty { listOfNotNull(s.snrDb) }.filter { !it.isNaN() }.maxOrNull() ?: Double.NEGATIVE_INFINITY
+        val settled = tunedAt?.let { nowMs - it >= WEAK_AFTER_MS } ?: true
+        val weak = w != null && !unplugged && settled && s.gainDb >= WEAK_GAIN_DB && bestDb < WEAK_DB_ANALOG &&
+            (searching || lost || (locked && w.fps < WEAK_FPS))
         val pill = when {
-            unplugged -> Pill("Adapter unplugged", "plug it back in", Tone.CRITICAL)
-            s.mode == "scan" -> Pill("Scanning…", "step ${s.scanStep} of ${s.scanSteps}", Tone.TEXT)
-            usbBad -> Pill("USB link unstable", "", Tone.CRITICAL)
-            tuning -> Pill("Tuning", ch, Tone.TEXT)
-            searching -> Pill("Searching", ch, Tone.CAUTION)
-            lost -> Pill("Signal lost", "picture returns by itself", Tone.CRITICAL)
-            s.mode == "idle" && s.pilots.isEmpty() -> Pill("No signal", "", Tone.TEXT)
+            unplugged -> Pill(tx("Adapter unplugged"), tx("plug it back in"), Tone.CRITICAL)
+            s.mode == "scan" -> Pill(tx("Scanning…"), I18n.step(s.scanStep, s.scanSteps), Tone.TEXT)
+            usbBad -> Pill(tx("USB link unstable"), "", Tone.CRITICAL)
+            tuning -> Pill(tx("Tuning"), ch, Tone.TEXT)
+            weak -> Pill(tx("Weak signal"), tx("check the VTX: powered, not in pit mode, same channel"), Tone.CAUTION)
+            searching -> Pill(tx("Searching"), ch, Tone.CAUTION)
+            lost -> Pill(tx("Signal lost"), tx("picture returns by itself"), Tone.CRITICAL)
+            s.mode == "idle" && s.pilots.isEmpty() -> Pill(tx("No signal"), "", Tone.TEXT)
             else -> null
         }
         return VideoState(ch, antennas,
@@ -99,7 +109,8 @@ class SignalTracker {
     }
 }
 
-enum class AppState { NO_ADAPTER, PERMISSION, SWITCHING, OPENING, RUNNING, USB2, ERROR }
+// SWITCH_FAILED: the USB 3 switch went out and the adapter did not come back (no USB 3 lines on the plug, cable or port)
+enum class AppState { NO_ADAPTER, PERMISSION, SWITCHING, OPENING, RUNNING, USB2, ERROR, SWITCH_FAILED }
 enum class Sheet { STATUS_CARD, PANEL, NONE }   // PANEL: the channel panel held open as the start screen
 
 // Unplugged mid-flight keeps the video view (last frame, red edges, pill) instead of the start-up card.

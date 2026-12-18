@@ -219,3 +219,65 @@ test('unplug_during_open_then_success_does_not_run', async () => {
   expect(s.app.state).toBe(AppState.NO_ADAPTER);
   expect(s.worker.sent).not.toContain('channels');
 });
+
+// the USB 3 switch went out and nothing came back within 8 s: the card asks to pick the adapter again
+test('usb3_switch_not_back_asks_to_pick', async () => {
+  vi.useFakeTimers();
+  const s = setup({ replies: { usb3: 'Requested' } });
+  const done = s.app.connect(false);
+  await vi.advanceTimersByTimeAsync(8100);
+  await done;
+  expect(s.app.state).toBe(AppState.SWITCH_PICK);
+  expect(s.worker.sent).not.toContain('open');
+});
+
+// Windows put its own driver back: the page lists the adapter, the bus scan does not
+test('windows_driver_taken', async () => {
+  vi.stubGlobal('navigator', { userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/159.0' });
+  const s = setup({ replies: { usb3: 'NotFound' } });
+  await s.app.connect(false);
+  expect(s.app.state).toBe(AppState.DRIVER);
+  expect(s.app.driverHint).toBe(true);
+  expect(s.worker.sent).not.toContain('open');
+  vi.unstubAllGlobals();
+});
+
+test('open_not_found_elsewhere_is_an_error', async () => {
+  vi.stubGlobal('navigator', { userAgent: 'Mozilla/5.0 (X11; Linux x86_64) Chrome/159.0' });
+  const s = setup({ replies: { open: { ok: false, text: 'adapter not found' } } });
+  await s.app.connect(false);
+  expect(s.app.state).toBe(AppState.ERROR);
+  vi.unstubAllGlobals();
+});
+
+// the USB 2 card's "Switch to USB 3 again" forces the switch
+test('force_usb3_from_the_usb2_card', async () => {
+  const s = setup({ replies: { open: 'USB 2' } });
+  await s.app.connect(false);
+  expect(s.app.state).toBe(AppState.USB2);
+  await s.app.forceUsb3();
+  expect(s.worker.sent).toContain('usb3 force');
+});
+
+// the USB 2 card's "Check at USB 2": running at USB 2, a scan, no watch
+test('usb2_check_scans_without_video', async () => {
+  const s = setup({ replies: { open: 'USB 2' } });
+  await s.app.connect(false);
+  await s.app.checkUsb2();
+  expect(s.app.state).toBe(AppState.RUNNING);
+  expect(s.app.usb2Diag).toBe(true);
+  expect(s.worker.sent).toContain('scan 0');
+  const before = s.worker.sent.length;
+  s.app.pick({ hz: 5732e6 });
+  expect(s.worker.sent.slice(before).some((c) => c.startsWith('watch'))).toBe(false);
+});
+
+// the switch's own name is lower case (usbmode.cpp): the page still waits for the adapter to come back
+test('usb3_switch_lower_case_waits', async () => {
+  const s = setup({ replies: { usb3: 'requested' } });
+  const done = s.app.connect(false);
+  await vi.waitFor(() => expect(s.app.state).toBe(AppState.SWITCHING));
+  s.usb.replug();
+  await done;
+  expect(s.app.state).toBe(AppState.RUNNING);
+});

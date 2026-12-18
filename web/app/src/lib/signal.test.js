@@ -224,3 +224,17 @@ test('unplugged_while_flying_keeps_video_view', () => {
   expect(sheetFor(AppState.NO_ADAPTER, 'idle', false)).toBe(Sheet.STATUS_CARD);
   expect(sheetFor(AppState.SWITCHING, 'watch', true)).toBe(Sheet.STATUS_CARD);
 });
+
+// the gain right up, a low reading and no steady picture 5 s after a tune: the pill says what to check
+test('weak_signal_hint', () => {
+  const t = new SignalTracker();
+  t.tuned(0);
+  const early = t.update(st({ locked: false, ant: [-6.0, -6.0] }), 3000, false);
+  expect(early.pill.title).toBe('Searching');
+  const v = t.update(st({ locked: false, ant: [-6.0, -6.0] }), 6000, false);
+  expect(v.pill).toEqual(pill('Weak signal', 'check the VTX: powered, not in pit mode, same channel', Tone.CAUTION));
+  const jerky = t.update(st({ locked: true, fps: 3.1, ant: [-6.0, -6.0] }), 7000, false);
+  expect(jerky.pill.title).toBe('Weak signal');
+  const good = t.update(st({ locked: true, fps: 59.9, ant: [24.0, 18.0] }), 8000, false);
+  expect(good.pill).toBe(null);
+});
