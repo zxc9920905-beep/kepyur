@@ -114,6 +114,7 @@ open class MainActivity : Activity() {
         Native.setDiversity(diversityMode())
         Native.setWatchRate(if (prefs.rate40) 1 else 2)
         if (prefs.chipAgc) Native.setGain(-1.0)
+        Native.log("settings at start: chip AGC ${prefs.chipAgc}, analog at 40 MS/s ${prefs.rate40}, diversity ${prefs.diversity}")
         Native.log("start, mode=$mode, ${Build.MANUFACTURER} ${Build.MODEL} Android ${Build.VERSION.RELEASE}")
         buildUi()
         val f = IntentFilter().apply {
