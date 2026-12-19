@@ -23,6 +23,10 @@ class Prefs(ctx: Context) {
     var rate40: Boolean
         get() = p.getBoolean("rate40", false)
         set(v) = p.edit().putBoolean("rate40", v).apply()
+    /** The chip's own gain control: no gain writes while the stream runs (a test for hosts whose USB 3 stalls) */
+    var chipAgc: Boolean
+        get() = p.getBoolean("chipagc", false)
+        set(v) = p.edit().putBoolean("chipagc", v).apply()
     /** "combine" | "best": what a watch does with the adapter's two antennas */
     var diversity: String
         get() = diversityFrom(p.getString("diversity", null), if (p.contains("antennas2")) p.getBoolean("antennas2", true) else null)

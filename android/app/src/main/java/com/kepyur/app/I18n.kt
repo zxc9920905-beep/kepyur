@@ -105,6 +105,8 @@ object I18n {
         "Combine adds both antennas (A and B) together: the steadiest picture through fades, more CPU. Best receives on the better one alone: less CPU." to "合併：把 A、B 兩根天線的訊號加在一起，訊號衰落時畫面最穩，較耗 CPU。最佳：只用訊號較好的那一根，較省 CPU。",
         "Combine" to "合併",
         "Best" to "最佳",
+        "Chip gain control" to "晶片自動增益（測試）",
+        "Test: the adapter sets its own gain, so the app writes nothing to it while video streams. Try this if the stream stops at once on a phone (RX-DMA stall)." to "測試用：讓網卡自己控制增益，播放影像時 App 不再寫入網卡設定。如果手機一開始串流就卡住（RX-DMA stall），可以打開試試。",
         "Analog at 40 MS/s" to "類比 40 MS/s",
         "Analog only. The adapter receives twice as wide and tunes beside the channel, which keeps its blind spot out of the picture: cleaner at the edge of range. Needs a steady USB 3 link and more CPU; goes back to 20 MS/s by itself if the link cannot keep up." to "僅限類比。網卡用兩倍寬度接收，並調在頻道旁邊，讓晶片的盲點不落在畫面上，遠距離時畫面較乾淨。需要穩定的 USB 3 連線、較耗 CPU；連線跟不上時會自動退回 20 MS/s。",
         "If the readout shows dropped frames, turn these off first." to "如果數據顯示掉幀，請先關閉這些選項。",

@@ -113,6 +113,7 @@ open class MainActivity : Activity() {
         Native.setStrips(prefs.strips)
         Native.setDiversity(diversityMode())
         Native.setWatchRate(if (prefs.rate40) 1 else 2)
+        if (prefs.chipAgc) Native.setGain(-1.0)
         Native.log("start, mode=$mode, ${Build.MANUFACTURER} ${Build.MODEL} Android ${Build.VERSION.RELEASE}")
         buildUi()
         val f = IntentFilter().apply {
@@ -685,10 +686,11 @@ open class MainActivity : Activity() {
             "diversity" -> { Native.setDiversity(diversityMode()); Native.log("settings: diversity ${prefs.diversity}") }
             "strips" -> { Native.setStrips(prefs.strips); Native.log("settings: strips ${prefs.strips}") }  // (from the next field or frame)
             "rate40" -> { Native.setWatchRate(if (prefs.rate40) 1 else 2); Native.log("settings: analog at 40 MS/s ${prefs.rate40}") }
+            "chipagc" -> { Native.setGain(if (prefs.chipAgc) -1.0 else 999.0); Native.log("settings: chip AGC ${prefs.chipAgc}") }
         }
         // the decoder is rebuilt by a new watch; the readout follows prefs on the next poll
         // (watchingHz outlives the watch: only a watch in the last status is rebuilt)
-        if ((key == "comb" || key == "diversity" || key == "rate40") && lastRs?.watch != null && state == AppState.RUNNING) watch(watchingHz)
+        if ((key == "comb" || key == "diversity" || key == "rate40" || key == "chipagc") && lastRs?.watch != null && state == AppState.RUNNING) watch(watchingHz)
     }
 
     /** Settings' Back. */

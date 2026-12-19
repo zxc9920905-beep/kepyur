@@ -146,6 +146,8 @@ class SettingsScreen(ctx: Context, private val prefs: Prefs, version: String, pr
             .apply { addView(seg, LayoutParams(d(200f), -2).apply { marginStart = d(16f) }) })
         rowLine(row(tx("Analog at 40 MS/s"), cpu(), tx("Analog only. The adapter receives twice as wide and tunes beside the channel, which keeps its blind spot out of the picture: cleaner at the edge of range. Needs a steady USB 3 link and more CPU; goes back to 20 MS/s by itself if the link cannot keep up."),
             toggle(tx("Analog at 40 MS/s"), prefs.rate40, "rate40") { prefs.rate40 = it }))
+        rowLine(row(tx("Chip gain control"), null, tx("Test: the adapter sets its own gain, so the app writes nothing to it while video streams. Try this if the stream stops at once on a phone (RX-DMA stall)."),
+            toggle(tx("Chip gain control"), prefs.chipAgc, "chipagc") { prefs.chipAgc = it }))
         addView(label(context, tx("If the readout shows dropped frames, turn these off first."), 13f, 400, K.TEXT3).apply { maxLines = 2 },
             LayoutParams(-2, -2).apply { topMargin = d(12f) })
     }
