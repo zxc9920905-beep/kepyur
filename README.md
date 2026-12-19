@@ -1,4 +1,4 @@
-# Kepyur（繁體中文分支版）
+# Kepyur
 
 中文 · **[English →](README.en.md)**
 
