@@ -1,5 +1,7 @@
 # Kepyur
 
+**[繁體中文說明 →](README.zh-TW.md)**（中文介面版網頁：<https://zxc9920905-beep.github.io/kepyur/>）
+
 **Watch analog FPV video on your phone or Meta Quest with a USB Wi-Fi adapter.**
 
 <img src="docs/settings.jpg" width="49%" alt="Settings: video options, each marked if it costs more CPU">
